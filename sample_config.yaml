@@ -1,0 +1,235 @@
+# PCS Modbus Slave サンプル設定
+# registers.js のブロック定義に基づくサンプル値
+#
+# 起動例:
+#   python modbus_sim.py sample_config.yaml --mode tcp --port 5020 --verbose
+#
+# 注意: int16 の負値は Modbus 上で uint16 (二の補数) で格納されます
+#   例: -10.0 °C (scale=0.1) → raw = 65436  ( = 65536 - 100 )
+#   例: -500 W               → raw = 65036  ( = 65536 - 500 )
+#
+# 0x形式のアドレス・値は PyYAML が自動で整数に変換します
+
+version: sample
+source: registers.js
+
+slaves:
+  1:
+    # ══════════════════════════════════════════════════════════════
+    # FC3 保持レジスタ (Holding Registers / FC3 / RW)
+    # ══════════════════════════════════════════════════════════════
+    holding_registers:
+
+      # ── mode_params  0x6000–0x600F ─────────────────────────────
+      0x6000: 3      # systemMode: 3=経済モード  (0=停止 4=グリーン 9=蓄電)
+      0x6001: 23     # acChgStartH:    充電開始 時  [h]
+      0x6002: 0      # acChgStartM:    充電開始 分  [min]
+      0x6003: 7      # acChgEndH:      充電終了 時  [h]
+      0x6004: 0      # acChgEndM:      充電終了 分  [min]
+      0x6005: 3000   # acChgPwr:       交流充電電力 [W]
+      0x6006: 90     # acChgEndSOC:    充電終止SOC  [%]
+      0x6007: 80     # batDchgStartSOC: 放電開始SOC [%]
+      0x6008: 10     # batDchgEndSOC:   放電終止SOC [%]
+      0x6009: 17     # batDchgStartH:  放電開始 時  [h]
+      0x600A: 0      # batDchgStartM:  放電開始 分  [min]
+      0x600B: 22     # batDchgEndH:    放電終了 時  [h]
+      0x600C: 0      # batDchgEndM:    放電終了 分  [min]
+      0x600D: 2000   # batDchgPwr:     放電電力     [W]
+      0x600E: 0      # revPwr:         逆潮流電力   [W]  (0=無効)
+      0x600F: 40     # gridContract:   契約電力     [A]  (30/40/50/60)
+
+      # ── jet_protection  0x6200–0x621F ──────────────────────────
+      0x6200: 1150   # ovVolt:      交流過電圧     115.0 V   (raw×0.1)
+      0x6201: 10     # ovVoltT:     検出時間         1.0 s   (raw×0.1)
+      0x6202: 850    # uvVolt:      不足電圧          85.0 V (raw×0.1)
+      0x6203: 10     # uvVoltT:     検出時間           1.0 s (raw×0.1)
+      0x6204: 5100   # ofFreq50:    周波数上昇 51.00 Hz  50Hz系 (raw×0.01)
+      0x6205: 10     # ofFreq50T:   検出時間    1.0 s          (raw×0.1)
+      0x6206: 6120   # ofFreq60:    周波数上昇 61.20 Hz  60Hz系 (raw×0.01)
+      0x6207: 10     # ofFreq60T:   検出時間    1.0 s          (raw×0.1)
+      0x6208: 4850   # ufFreq50:    周波数低下 48.50 Hz  50Hz系 (raw×0.01)
+      0x6209: 10     # ufFreq50T:   検出時間    1.0 s          (raw×0.1)
+      0x620A: 5760   # ufFreq60:    周波数低下 57.60 Hz  60Hz系 (raw×0.01)
+      0x620B: 10     # ufFreq60T:   検出時間    1.0 s          (raw×0.1)
+      0x620C: 1000   # dcDetect:    直流分検出 1000 mA
+      0x620D: 10     # passiveIsland: 受動的単独運転  1.0 s (raw×0.1)
+      0x620E: 10     # activeIsland:  能動的単独運転  1.0 s (raw×0.1)
+      0x620F: 0      # rpr:         逆電力RPR [W]  (0=無効 / 200 / 5500)
+      0x6210: 10     # rprT:        RPR検出時間     1.0 s (raw×0.1)
+      0x6211: 1070   # voltRise:    電圧上昇抑制 107.0 V (raw×0.1)
+      0x6212: 1500   # reconnect:   復電後遮断時間 (100=10s 1500=150s 3000=300s 65535=手動)
+      0x6213: 8000   # dcOvVolt:    直流過電圧   800.0 V (raw×0.1)
+      0x6214: 5      # dcOvVoltT:   検出時間       0.5 s (raw×0.1)
+      0x6215: 1000   # dcUvVolt:    直流不足電圧 100.0 V (raw×0.1)
+      0x6216: 5      # dcUvVoltT:   検出時間       0.5 s (raw×0.1)
+      0x6217: 300    # acOcAmp:     交流過電流    30.0 A (raw×0.1)
+      0x6218: 5      # acOcAmpT:    検出時間       0.5 s (raw×0.1)
+      0x6219: 5000   # parallelFreq: 並列許容周波数 50.00 Hz (raw×0.01)
+
+      # ── pcs_protection  0x6400–0x640F ──────────────────────────
+      0x6400: 8000   # busOvVolt:   母線過電圧   800.0 V (raw×0.1)
+      0x6401: 300    # busOcAmp:    母線過電流    30.0 A (raw×0.1)
+      0x6402: 300    # leakCur:     漏電流保護   300 mA
+      0x6403: 6000   # pv1OvVolt:  PV1過電圧    600.0 V (raw×0.1)
+      0x6404: 6000   # pv2OvVolt:  PV2過電圧    600.0 V (raw×0.1)
+      0x6405: 6000   # pv3OvVolt:  PV3過電圧    600.0 V (raw×0.1)
+      0x6406: 150    # pv1OcAmp:   PV1過電流     15.0 A (raw×0.1)
+      0x6407: 150    # pv2OcAmp:   PV2過電流     15.0 A (raw×0.1)
+      0x6408: 150    # pv3OcAmp:   PV3過電流     15.0 A (raw×0.1)
+      0x6409: 100    # insulate:    絶縁保護      10.0 kΩ (raw×0.1)
+      0x640A: 900    # pvIgbt:      PV IGBTサーミスタ  90.0 °C (int16, raw×0.1)
+      0x640B: 900    # invIgbt:    INV IGBTサーミスタ  90.0 °C (int16, raw×0.1)
+      0x640C: 600    # ambTemp:     環境温度過温        60.0 °C (int16, raw×0.1)
+      0x640D: 100    # invPF:       逆変換力率           1.00    (int16, raw×0.01)
+      0x640E: 0      # gridFreqSel: 0=50Hz  1=60Hz
+      0x640F: 0x0018 # funcFlags:   bit3=能動的単独運転検出  bit4=受動的単独運転検出
+
+      # ── bms_protection  0x6600–0x6614 ──────────────────────────
+      0x6600: 1      # bmsAddr:      BMSアドレス
+      0x6601: 600    # batOvVolt:    電池過電圧保護     60.0 V  (raw×0.1)
+      0x6602: 400    # batUvVolt:    電池低電圧保護     40.0 V  (raw×0.1)
+      0x6603: 365    # cellOvVolt:   単体過電圧保護      3.65 V (raw×0.01)
+      0x6604: 30     # cellVoltDiff: 単体電圧差保護      0.30 V (raw×0.01)
+      0x6605: 450    # cellOtChg:    過温禁止充電        45.0 °C (int16, raw×0.1)
+      0x6606: 0      # cellLtChg:    低温禁止充電         0.0 °C (int16, raw×0.1)
+      0x6607: 600    # cellOtDchg:   過温禁止放電        60.0 °C (int16, raw×0.1)
+      0x6608: 280    # cellUvVolt:   単体低電圧保護       2.80 V (raw×0.01)
+      0x6609: 65436  # cellLtDchg:   低温禁止放電       -10.0 °C (int16=-100, raw×0.1)
+      0x660A: 100    # cellTempDiff: 単体温度差保護      10.0 °C (int16, raw×0.1)
+      0x660B: 600    # ambOtProt:    環境過温保護        60.0 °C (int16, raw×0.1)
+      0x660C: 65336  # ambLtProt:    環境低温保護       -20.0 °C (int16=-200, raw×0.1)
+      0x660D: 750    # mosOtProt:    MOS過温保護         75.0 °C (int16, raw×0.1)
+      0x660E: 30     # chgEndCur:    充電終止電流         3.0 A  (raw×0.1)
+      0x660F: 30     # dchgEndCur:   放電終止電流         3.0 A  (raw×0.1)
+      0x6610: 50     # clusterVDiff: クラスタ間電圧差     5.0 V  (raw×0.1)
+      0x6611: 100    # bmsInsulate:  BMS絶縁低保護       10.0 kΩ (raw×0.1)
+      0x6612: 750    # poleOtProt:   極柱過温保護        75.0 °C (int16, raw×0.1)
+      0x6613: 800    # heatSinkOt:   ヒートシンク過温保護 80.0 °C (int16, raw×0.1)
+      0x6614: 300    # llcOcProt:    LLC過電流保護       30.0 A  (raw×0.1)
+
+      # ── sys_time  0x6800–0x6805 ────────────────────────────────
+      0x6800: 2026   # year  [年]
+      0x6801: 4      # month [月]
+      0x6802: 28     # day   [日]
+      0x6803: 10     # hour  [時]
+      0x6804: 30     # min   [分]
+      0x6805: 0      # sec   [秒]
+
+      # ── sys_params  0x6A00–0x6A09 ──────────────────────────────
+      0x6A00: 30     # offgridStartSOC: オフグリッド放電開始SOC [%]
+      0x6A01: 10     # offgridStopSOC:  オフグリッド停止SOC     [%]
+      0x6A02: 0      # reserved
+      0x6A03: 0xC0A8 # ipHi: IP 1-2byte  (192.168.x.x)
+      0x6A04: 0x0164 # ipLo: IP 3-4byte  (x.x.1.100)   → 192.168.1.100
+      0x6A05: 0xFFFF # snHi: サブネット 1-2byte (255.255)
+      0x6A06: 0xFF00 # snLo: サブネット 3-4byte (255.0)  → 255.255.255.0
+      0x6A07: 0xC0A8 # gwHi: ゲートウェイ 1-2byte (192.168)
+      0x6A08: 0x0101 # gwLo: ゲートウェイ 3-4byte (1.1)  → 192.168.1.1
+      0x6A09: 0      # sysFlags: bit0=オフグリッド手動  bit2=静的IP  bit3=強制充電
+
+      # ── remote_power_ctrl  0x6C00–0x6C01 ──────────────────────
+      0x6C00: 0      # plantIdHi: 発電所ID 1-2byte
+      0x6C01: 0      # plantIdLo: 発電所ID 3-4byte
+
+    # ══════════════════════════════════════════════════════════════
+    # FC4 入力レジスタ (Input Registers / FC4 / RO)
+    # ══════════════════════════════════════════════════════════════
+    input_registers:
+
+      # ── pv_info  0x8000–0x8017 ─────────────────────────────────
+      0x8000: 2000   # pv1Pwr:      PV1電力       2000 W   (int16)
+      0x8001: 3500   # pv1Volt:     PV1電圧       350.0 V  (raw×0.1)
+      0x8002: 57     # pv1Curr:     PV1電流         5.7 A  (int16, raw×0.1)
+      0x8003: 1800   # pv2Pwr:      PV2電力       1800 W   (int16)
+      0x8004: 3400   # pv2Volt:     PV2電圧       340.0 V  (raw×0.1)
+      0x8005: 53     # pv2Curr:     PV2電流         5.3 A  (int16, raw×0.1)
+      0x8006: 0      # pv3Pwr:      PV3電力  (未接続)
+      0x8007: 0      # pv3Volt:     PV3電圧  (未接続)
+      0x8008: 0      # pv3Curr:     PV3電流  (未接続)
+      0x8009: 120    # pv1DayWh:    PV1日発電量    12.0 kWh (raw×0.1)
+      0x800A: 100    # pv2DayWh:    PV2日発電量    10.0 kWh (raw×0.1)
+      0x800B: 0      # pv3DayWh:    PV3日発電量  (未接続)
+      0x8012: 3800   # pvTotalPwr:  PV総電力      3800 W   (int16)
+      0x8013: 220    # pvTotalDayWh: PV日総発電量  22.0 kWh (raw×0.1)
+      0x8016: 2      # pvCount:     PV入力数 2回路
+
+      # ── grid_info  0x8200–0x8213 ───────────────────────────────
+      0x8200: 65036  # gridTotalPwr:  総有効電力  -500 W 売電中   (int16=-500)
+      0x8201: 1000   # gridVoltR:    R相電圧     100.0 V (raw×0.1)
+      0x8202: 1000   # gridVoltT:    T相電圧     100.0 V (raw×0.1)
+      0x8203: 5000   # gridFreq:     系統周波数   50.00 Hz (raw×0.01)
+      0x8204: 65511  # gridCurrR:    R相電流      -2.5 A  (int16=-25, raw×0.1)
+      0x8205: 65511  # gridCurrT:    T相電流      -2.5 A  (int16=-25, raw×0.1)
+      0x8206: 100    # gridPF:       力率          1.00    (int16, raw×0.01)
+      0x8207: 65286  # gridPwrR:     R相電力      -250 W  (int16=-250)
+      0x8208: 65286  # gridPwrT:     T相電力      -250 W  (int16=-250)
+      0x8209: 50     # gridFeedInWh: 日売電量       5.0 kWh (raw×0.1)
+      0x820A: 10     # gridBuyWh:    日買電量       1.0 kWh (raw×0.1)
+      0x820F: 65036  # apparentPwr:  皮相電力      -500 VA (int16=-500)
+      0x8210: 0      # reactivePwr:  無効電力      [var]
+      0x8211: 3      # gridStatus:   グリッド状態  3=連系運転中
+
+      # ── bms_total  0x8800–0x880F ───────────────────────────────
+      0x8800: 75     # bmsAvgSOC:     平均SOC      75 %
+      0x8801: 510    # bmsAvgVolt:    平均電圧     51.0 V   (raw×0.1)
+      0x8802: 50     # bmsAvgCurr:    平均電流      5.0 A 充電中 (int16, raw×0.1)
+      0x8803: 2550   # bmsAvgPwr:     平均電力   2550 W   (int16)
+      0x8804: 98     # bmsAvgSOH:     平均SOH      98 %
+      0x8805: 150    # bmsChgEnergy:  可充電量     15.0 kWh (raw×0.1)
+      0x8806: 500    # bmsDchgEnergy: 可放電量     50.0 kWh (raw×0.1)
+      0x8809: 1      # bmsStatus:     BMS状態      1=充電中
+      0x880A: 2      # bmsCount:      接続台数     2台
+      0x880C: 250    # bmsMaxTemp:    最高温度     25.0 °C (int16, raw×0.1)
+      0x880D: 220    # bmsMinTemp:    最低温度     22.0 °C (int16, raw×0.1)
+
+      # ── battery_pack_1  0x8A00–0x8A25 ─────────────────────────
+      0x8A00: 75     # soc:      SOC  75 %
+      0x8A01: 98     # soh:      SOH  98 %
+      0x8A02: 510    # volt:     電圧  51.0 V    (raw×0.1)
+      0x8A03: 50     # curr:     電流   5.0 A 充電 (int16, raw×0.1)
+      0x8A04: 2550   # pwr:      電力  2550 W    (int16)
+      0x8A05: 365    # maxCellV: 最高セル電圧 3.65 V (raw×0.01)
+      0x8A06: 358    # minCellV: 最低セル電圧 3.58 V (raw×0.01)
+      0x8A07: 250    # maxTemp:  最高温度  25.0 °C   (int16, raw×0.1)
+      0x8A08: 220    # minTemp:  最低温度  22.0 °C   (int16, raw×0.1)
+      0x8A09: 1      # status:   状態  1=正常充電中
+      0x8A0A: 0      # alarm:    アラーム (0=なし)
+
+      # ── battery_pack_2  0x8C00–0x8C25 ─────────────────────────
+      0x8C00: 72     # soc:      SOC  72 %
+      0x8C01: 97     # soh:      SOH  97 %
+      0x8C02: 508    # volt:     電圧  50.8 V    (raw×0.1)
+      0x8C03: 48     # curr:     電流   4.8 A 充電 (int16, raw×0.1)
+      0x8C04: 2438   # pwr:      電力  2438 W    (int16)
+      0x8C05: 362    # maxCellV: 最高セル電圧 3.62 V (raw×0.01)
+      0x8C06: 355    # minCellV: 最低セル電圧 3.55 V (raw×0.01)
+      0x8C07: 245    # maxTemp:  最高温度  24.5 °C   (int16, raw×0.1)
+      0x8C08: 215    # minTemp:  最低温度  21.5 °C   (int16, raw×0.1)
+      0x8C09: 1      # status:   状態  1=正常充電中
+      0x8C0A: 0      # alarm:    アラーム (0=なし)
+
+      # ── battery_pack_3  0x8E00–0x8E25 (未接続) ────────────────
+      # 接続時は battery_pack_1 と同じ構造で 0x8E00 以降に記入
+
+      # ── battery_pack_4  0x9000–0x9025 (未接続) ────────────────
+      # 接続時は battery_pack_1 と同じ構造で 0x9000 以降に記入
+
+      # ── sys_runtime  0x9A00–0x9A0E ─────────────────────────────
+      0x9A00: 3      # sysStatus:    システム状態      3=運転中
+      0x9A01: 3      # sysMode:      システムモード    3=経済モード
+      0x9A02: 2000   # ctrlPwr:      システム制御電力  2000 W  (int16)
+      0x9A03: 1800   # realPwr:      システム実行電力  1800 W  (int16)
+      0x9A04: 3800   # inverterPwr:  インバーター電力  3800 W  (int16)
+      0x9A05: 5300   # homeLoadPwr:  家庭負荷電力      5300 W  (int16)
+      0x9A08: 200    # todayChg:     本日充電量        20.0 kWh (raw×0.1)
+      0x9A09: 80     # todayDchg:    本日放電量         8.0 kWh (raw×0.1)
+      0x9A0A: 1200   # runHours:     累計稼働時間      1200 h
+      0x9A0B: 0      # errCode:      エラーコード      (0=なし)
+      0x9A0C: 0      # warnCode:     警告コード        (0=なし)
+
+      # ── sys_fault  0x9E00–0x9E1D ───────────────────────────────
+      # 故障発生時: 各レジスタのビットフィールドに故障コードが入る
+      # 例: 0x9E00: 0x0001  # bit0=交流過電圧
+      # プレースホルダ: アドレス範囲をシミュレータに登録するために必要
+      0x9E00: 0      # fault_0
+      0x9E1D: 0      # fault_29
