@@ -201,6 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p.add_argument("-v", "--verbose", action="store_true",
                    help="Show register dump on startup")
+    p.add_argument("--debug-requests", action="store_true",
+                   help="Log received Modbus requests at DEBUG level (pymodbus only)")
     p.add_argument("--log-level", default="INFO",
                    choices=["DEBUG", "INFO", "WARNING", "ERROR"],
                    help="Log level (default: INFO)")
@@ -222,6 +224,8 @@ def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%H:%M:%S",
     )
+    if args.debug_requests:
+        logging.getLogger("pymodbus").setLevel(logging.DEBUG)
 
     log.info("Loading YAML config from %s", args.yaml)
     config: dict | None = None
