@@ -1,0 +1,23 @@
+# CLOU 蓄電システム Modbus スレーブシミュレータ
+#
+# 起動:            docker compose up -d --build
+# ログ確認:        docker compose logs -f
+# 停止:            docker compose down
+#
+# clou_config.yml は volume マウントしているため、変更後は
+# docker compose restart だけで反映される (再ビルド不要)。
+
+services:
+  modbus-sim:
+    build: .
+    container_name: clou-modbus-sim
+    ports:
+      - "502:502"          # ホスト側を変える場合は "5020:502" など
+    volumes:
+      - ./clou_config.yml:/app/clou_config.yml:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m      # ログファイル上限 10MB
+        max-file: "1"      # ローテーションなし (合計 10MB 以内)

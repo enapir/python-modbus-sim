@@ -10,8 +10,8 @@
 #
 # 0x形式のアドレス・値は PyYAML が自動で整数に変換します
 
-version: sample
-source: registers.js
+version: v14
+source: registers.js (通信規約 V14 準拠)
 
 slaves:
   1:
@@ -125,107 +125,241 @@ slaves:
       0x6A06: 0xFF00 # snLo: サブネット 3-4byte (255.0)  → 255.255.255.0
       0x6A07: 0xC0A8 # gwHi: ゲートウェイ 1-2byte (192.168)
       0x6A08: 0x0101 # gwLo: ゲートウェイ 3-4byte (1.1)  → 192.168.1.1
-      0x6A09: 0      # sysFlags: bit0=オフグリッド手動  bit2=静的IP  bit3=強制充電
+      0x6A09: 0      # sysFlags(V14): bit0=自立運転切替(停電時)手動 bit1=通信再回復手動 bit2=DHCP手動 bit3=強制充電 bit5=復電時自立運転切替
 
-      # ── remote_power_ctrl  0x6C00–0x6C01 ──────────────────────
-      0x6C00: 0      # plantIdHi: 発電所ID 1-2byte
-      0x6C01: 0      # plantIdLo: 発電所ID 3-4byte
+      # ── remote_power_ctrl  0x6C00–0x6C12 (V14: 19レジスタ) ────
+      # 発電所ID 26byte = 0x6C00–0x6C0C (13レジスタ, ASCII 2文字/レジスタ, ビッグエンディアン)
+      0x6C00: 0x5445 # plantId: "TE"
+      0x6C01: 0x5354 # plantId: "ST"
+      0x6C02: 0x3030 # plantId: "00"
+      0x6C03: 0x3031 # plantId: "01"   → 発電所ID = "TEST0001"
+      0x6C04: 0
+      0x6C05: 0
+      0x6C06: 0
+      0x6C07: 0
+      0x6C08: 0
+      0x6C09: 0
+      0x6C0A: 0
+      0x6C0B: 0
+      0x6C0C: 0
+      0x6C0D: 3      # utility:      送配電事業者 3=東京電力パワーグリッド
+      0x6C0E: 1      # ctrlEnable:   出力制御有効 1=有効
+      0x6C0F: 5      # ctrlTime:     出力制御時間 5分
+      0x6C10: 5500   # contractCap:  契約容量 5500 W
+      0x6C11: 1      # commLossDisc: 通信断時自動解列 1=有効
+      0x6C12: 30     # commCutTime:  通信遮断時間 30分
 
     # ══════════════════════════════════════════════════════════════
     # FC4 入力レジスタ (Input Registers / FC4 / RO)
     # ══════════════════════════════════════════════════════════════
     input_registers:
 
-      # ── pv_info  0x8000–0x8017 ─────────────────────────────────
-      0x8000: 2000   # pv1Pwr:      PV1電力       2000 W   (int16)
-      0x8001: 3500   # pv1Volt:     PV1電圧       350.0 V  (raw×0.1)
-      0x8002: 57     # pv1Curr:     PV1電流         5.7 A  (int16, raw×0.1)
-      0x8003: 1800   # pv2Pwr:      PV2電力       1800 W   (int16)
-      0x8004: 3400   # pv2Volt:     PV2電圧       340.0 V  (raw×0.1)
-      0x8005: 53     # pv2Curr:     PV2電流         5.3 A  (int16, raw×0.1)
-      0x8006: 0      # pv3Pwr:      PV3電力  (未接続)
-      0x8007: 0      # pv3Volt:     PV3電圧  (未接続)
-      0x8008: 0      # pv3Curr:     PV3電流  (未接続)
-      0x8009: 120    # pv1DayWh:    PV1日発電量    12.0 kWh (raw×0.1)
-      0x800A: 100    # pv2DayWh:    PV2日発電量    10.0 kWh (raw×0.1)
-      0x800B: 0      # pv3DayWh:    PV3日発電量  (未接続)
-      0x8012: 3800   # pvTotalPwr:  PV総電力      3800 W   (int16)
-      0x8013: 220    # pvTotalDayWh: PV日総発電量  22.0 kWh (raw×0.1)
-      0x8016: 2      # pvCount:     PV入力数 2回路
+      # ── pv_info  0x8000–0x8018 (V14) ───────────────────────────
+      # 各PV: 状態/電圧/電流/電力/日発電量(u32)/積算発電量(u32)
+      0x8000: 3      # pv1Status:  PV1状態 3=PV運転        (注:0初期1待機2DC入力3PV運転5保護7PV未接続)
+      0x8001: 3500   # pv1Volt:    PV1電圧  350.0 V       (raw×0.1)
+      0x8002: 57     # pv1Curr:    PV1電流    5.7 A        (raw×0.1)
+      0x8003: 2000   # pv1Pwr:     PV1電力  2000 W
+      0x8004: 0      # pv1DayWh hi (u32)
+      0x8005: 120    # pv1DayWh lo  →   12.0 kWh          (raw×0.1)
+      0x8006: 0      # pv1TotalWh hi (u32)
+      0x8007: 12345  # pv1TotalWh lo → 1234.5 kWh         (raw×0.1)
+      0x8008: 3      # pv2Status:  PV2状態 3=PV運転
+      0x8009: 3400   # pv2Volt:    PV2電圧  340.0 V
+      0x800A: 53     # pv2Curr:    PV2電流    5.3 A
+      0x800B: 1800   # pv2Pwr:     PV2電力  1800 W
+      0x800C: 0      # pv2DayWh hi
+      0x800D: 100    # pv2DayWh lo  →   10.0 kWh
+      0x800E: 0      # pv2TotalWh hi
+      0x800F: 9000   # pv2TotalWh lo →  900.0 kWh
+      0x8010: 7      # pv3Status:  PV3状態 7=PV未接続
+      0x8011: 0      # pv3Volt
+      0x8012: 0      # pv3Curr
+      0x8013: 0      # pv3Pwr
+      0x8014: 0      # pv3DayWh hi
+      0x8015: 0      # pv3DayWh lo
+      0x8016: 0      # pv3TotalWh hi
+      0x8017: 0      # pv3TotalWh lo
+      0x8018: 1      # pvOnline:   PVオンライン状態 1=PV有
 
-      # ── grid_info  0x8200–0x8213 ───────────────────────────────
-      0x8200: 65036  # gridTotalPwr:  総有効電力  -500 W 売電中   (int16=-500)
-      0x8201: 1000   # gridVoltR:    R相電圧     100.0 V (raw×0.1)
-      0x8202: 1000   # gridVoltT:    T相電圧     100.0 V (raw×0.1)
-      0x8203: 5000   # gridFreq:     系統周波数   50.00 Hz (raw×0.01)
-      0x8204: 65511  # gridCurrR:    R相電流      -2.5 A  (int16=-25, raw×0.1)
-      0x8205: 65511  # gridCurrT:    T相電流      -2.5 A  (int16=-25, raw×0.1)
-      0x8206: 100    # gridPF:       力率          1.00    (int16, raw×0.01)
-      0x8207: 65286  # gridPwrR:     R相電力      -250 W  (int16=-250)
-      0x8208: 65286  # gridPwrT:     T相電力      -250 W  (int16=-250)
-      0x8209: 50     # gridFeedInWh: 日売電量       5.0 kWh (raw×0.1)
-      0x820A: 10     # gridBuyWh:    日買電量       1.0 kWh (raw×0.1)
-      0x820F: 65036  # apparentPwr:  皮相電力      -500 VA (int16=-500)
-      0x8210: 0      # reactivePwr:  無効電力      [var]
-      0x8211: 3      # gridStatus:   グリッド状態  3=連系運転中
+      # ── grid_info  0x8200–0x8214 (V14: R/S/T 三相) ─────────────
+      0x8200: 1010   # voltR:  R相電圧 101.0 V             (raw×0.1)
+      0x8201: 0      # voltS:  S相電圧 (裂相機=なし)
+      0x8202: 1008   # voltT:  T相電圧 100.8 V
+      0x8203: 65511  # currR:  R相電流  -2.5 A (int16=-25, raw×0.1)
+      0x8204: 0      # currS:  S相電流 (裂相機=なし)
+      0x8205: 65511  # currT:  T相電流  -2.5 A
+      0x8206: 250    # appR:   R相皮相電力 250 VA
+      0x8207: 65286  # actR:   R相有効電力 -250 W (int16=-250)
+      0x8208: 0      # reactR: R相無効電力 [var]
+      0x8209: 0      # appS:   S相皮相電力 (裂相機=なし)
+      0x820A: 0      # actS:   S相有効電力
+      0x820B: 0      # reactS: S相無効電力
+      0x820C: 250    # appT:   T相皮相電力 250 VA
+      0x820D: 65286  # actT:   T相有効電力 -250 W
+      0x820E: 0      # reactT: T相無効電力
+      0x820F: 500    # appTotal:   総皮相電力 500 VA
+      0x8210: 65036  # actTotal:   総有効電力 -500 W 売電中 (int16=-500)
+      0x8211: 0      # reactTotal: 総無効電力 [var]
+      0x8212: 100    # pf:     力率 1.00                   (int16, raw×0.01)
+      0x8213: 5000   # freq:   系統周波数 50.00 Hz         (raw×0.01)
+      0x8214: 1      # online: 系統オンライン状態 1=並系
 
-      # ── bms_total  0x8800–0x880F ───────────────────────────────
-      0x8800: 75     # bmsAvgSOC:     平均SOC      75 %
-      0x8801: 510    # bmsAvgVolt:    平均電圧     51.0 V   (raw×0.1)
-      0x8802: 50     # bmsAvgCurr:    平均電流      5.0 A 充電中 (int16, raw×0.1)
-      0x8803: 2550   # bmsAvgPwr:     平均電力   2550 W   (int16)
-      0x8804: 98     # bmsAvgSOH:     平均SOH      98 %
-      0x8805: 150    # bmsChgEnergy:  可充電量     15.0 kWh (raw×0.1)
-      0x8806: 500    # bmsDchgEnergy: 可放電量     50.0 kWh (raw×0.1)
-      0x8809: 1      # bmsStatus:     BMS状態      1=充電中
-      0x880A: 2      # bmsCount:      接続台数     2台
-      0x880C: 250    # bmsMaxTemp:    最高温度     25.0 °C (int16, raw×0.1)
-      0x880D: 220    # bmsMinTemp:    最低温度     22.0 °C (int16, raw×0.1)
+      # ── inverter_info  0x8400–0x841C (V14) ─────────────────────
+      0x8400: 3      # status:  インバータ状態 3=系統連系・放電（逆変換）
+      0x8401: 1010   # voltU:   U相電圧 101.0 V
+      0x8402: 0      # voltV:   V相電圧 (裂相機=なし)
+      0x8403: 1008   # voltW:   W相電圧 100.8 V
+      0x8404: 380    # currU:   U相電流 38.0 A
+      0x8405: 0      # currV:   V相電流 (裂相機=なし)
+      0x8406: 375    # currW:   W相電流 37.5 A
+      0x8407: 3850   # appU:    U相皮相電力 3850 VA
+      0x8408: 3800   # actU:    U相有効電力 3800 W
+      0x8409: 0      # reactU:  U相無効電力 [var]
+      0x840A: 0      # appV:    V相皮相電力 (裂相機=なし)
+      0x840B: 0      # actV:    V相有効電力
+      0x840C: 0      # reactV:  V相無効電力
+      0x840D: 3850   # appW:    W相皮相電力 3850 VA
+      0x840E: 3800   # actW:    W相有効電力 3800 W
+      0x840F: 0      # reactW:  W相無効電力
+      0x8410: 7700   # appTotal:   総皮相電力 7700 VA
+      0x8411: 7600   # actTotal:   総有効電力 7600 W
+      0x8412: 0      # reactTotal: 総無効電力 [var]
+      0x8413: 100    # pf:      力率 1.00                  (int16, raw×0.01)
+      0x8414: 5000   # freq:    インバータ周波数 50.00 Hz  (raw×0.01)
+      0x8415: 4000   # busP:    正母線電圧 400.0 V
+      0x8416: 4000   # busN:    負母線電圧 400.0 V
+      0x8417: 8000   # bus:     母線電圧 800.0 V
+      0x8418: 5300   # loadPwr: 負荷電力 5300 W (int16)
+      0x8419: 450    # pvTemp:  PVモジュール温度 45.0 °C (int16, raw×0.1)
+      0x841A: 500    # invTemp: インバータモジュール温度 50.0 °C (int16, raw×0.1)
+      0x841B: 350    # ambTemp: 機内環境温度 35.0 °C (int16, raw×0.1)
+      0x841C: 1      # loadStatus: 負荷状態 1=負荷あり
 
-      # ── battery_pack_1  0x8A00–0x8A25 ─────────────────────────
-      0x8A00: 75     # soc:      SOC  75 %
-      0x8A01: 98     # soh:      SOH  98 %
-      0x8A02: 510    # volt:     電圧  51.0 V    (raw×0.1)
-      0x8A03: 50     # curr:     電流   5.0 A 充電 (int16, raw×0.1)
-      0x8A04: 2550   # pwr:      電力  2550 W    (int16)
-      0x8A05: 365    # maxCellV: 最高セル電圧 3.65 V (raw×0.01)
-      0x8A06: 358    # minCellV: 最低セル電圧 3.58 V (raw×0.01)
-      0x8A07: 250    # maxTemp:  最高温度  25.0 °C   (int16, raw×0.1)
-      0x8A08: 220    # minTemp:  最低温度  22.0 °C   (int16, raw×0.1)
-      0x8A09: 1      # status:   状態  1=正常充電中
-      0x8A0A: 0      # alarm:    アラーム (0=なし)
+      # ── energy_meter  0x8600–0x861B (V14: 日/積算は u32) ───────
+      0x8600: 3800   # pvPwr:   太陽光発電電力 3800 W (int16)
+      0x8601: 2550   # batPwr:  蓄電池電力 +2550 W 充電中 (int16, +充/-放)
+      0x8602: 5300   # loadPwr: 消費電力 5300 W (int16)
+      0x8603: 65036  # gridPwr: 系統電力 -500 W 売電中 (int16, +買/-売)
+      0x8604: 0      # pvDay hi
+      0x8605: 220    # pvDay lo       →    22.0 kWh
+      0x8606: 0      # batChgDay hi
+      0x8607: 200    # batChgDay lo   →    20.0 kWh
+      0x8608: 0      # batDchgDay hi
+      0x8609: 80     # batDchgDay lo  →     8.0 kWh
+      0x860A: 0      # loadDay hi
+      0x860B: 350    # loadDay lo     →    35.0 kWh
+      0x860C: 0      # buyDay hi
+      0x860D: 50     # buyDay lo      →     5.0 kWh
+      0x860E: 0      # sellDay hi
+      0x860F: 120    # sellDay lo     →    12.0 kWh
+      0x8610: 1      # pvTotal hi (u32: 1*65536+57920=123456)
+      0x8611: 57920  # pvTotal lo     → 12345.6 kWh
+      0x8612: 0      # batChgTotal hi
+      0x8613: 50000  # batChgTotal lo →  5000.0 kWh
+      0x8614: 0      # batDchgTotal hi
+      0x8615: 48000  # batDchgTotal lo→  4800.0 kWh
+      0x8616: 1      # loadTotal hi (u32: 1*65536+14464=80000)
+      0x8617: 14464  # loadTotal lo   →  8000.0 kWh
+      0x8618: 0      # buyTotal hi
+      0x8619: 30000  # buyTotal lo    →  3000.0 kWh
+      0x861A: 0      # sellTotal hi
+      0x861B: 25000  # sellTotal lo   →  2500.0 kWh
 
-      # ── battery_pack_2  0x8C00–0x8C25 ─────────────────────────
-      0x8C00: 72     # soc:      SOC  72 %
-      0x8C01: 97     # soh:      SOH  97 %
-      0x8C02: 508    # volt:     電圧  50.8 V    (raw×0.1)
-      0x8C03: 48     # curr:     電流   4.8 A 充電 (int16, raw×0.1)
-      0x8C04: 2438   # pwr:      電力  2438 W    (int16)
-      0x8C05: 362    # maxCellV: 最高セル電圧 3.62 V (raw×0.01)
-      0x8C06: 355    # minCellV: 最低セル電圧 3.55 V (raw×0.01)
-      0x8C07: 245    # maxTemp:  最高温度  24.5 °C   (int16, raw×0.1)
-      0x8C08: 215    # minTemp:  最低温度  21.5 °C   (int16, raw×0.1)
-      0x8C09: 1      # status:   状態  1=正常充電中
-      0x8C0A: 0      # alarm:    アラーム (0=なし)
+      # ── bms_total  0x8800–0x8810 (V14) ─────────────────────────
+      0x8800: 2      # status:    BMS状態 2=充電 (注:0初期1待機2充電3放電4警告5保護)
+      0x8801: 510    # avgVolt:   平均電圧 51.0 V (raw×0.1)
+      0x8802: 50     # avgCurr:   平均電流  5.0 A 充電 (int16, raw×0.1)
+      0x8803: 2550   # avgPwr:    平均電力 2550 W (int16)
+      0x8804: 75     # avgSOC:    平均SOC 75 %
+      0x8805: 98     # avgSOH:    平均SOH 98 %
+      0x8806: 150    # chgEnergy: 可充電量 15.0 kWh (raw×0.1)
+      0x8807: 500    # dchgEnergy:可放電量 50.0 kWh (raw×0.1)
+      0x8808: 3      # minCellVNo:最低セル電圧 番号 #3
+      0x8809: 3580   # minCellV:  最低セル電圧 3580 mV
+      0x880A: 7      # maxCellVNo:最高セル電圧 番号 #7
+      0x880B: 3650   # maxCellV:  最高セル電圧 3650 mV
+      0x880C: 2      # minTempNo: 最低セル温度 番号 #2
+      0x880D: 220    # minTemp:   最低セル温度 22.0 °C (int16, raw×0.1)
+      0x880E: 5      # maxTempNo: 最高セル温度 番号 #5
+      0x880F: 250    # maxTemp:   最高セル温度 25.0 °C (int16, raw×0.1)
+      0x8810: 0      # online:    電池オンライン状態 0=電池接続
 
-      # ── battery_pack_3  0x8E00–0x8E25 (未接続) ────────────────
+      # ── battery_pack_1  0x8A00–0x8A25 (V14) ───────────────────
+      0x8A00: 2      # status: 状態 2=充電
+      0x8A01: 510    # volt:   電圧 51.0 V (raw×0.1)
+      0x8A02: 50     # curr:   電流  5.0 A 充電 (int16, raw×0.1)
+      0x8A03: 2550   # pwr:    電力 2550 W (int16)
+      0x8A04: 75     # soc:    SOC 75 %
+      0x8A05: 98     # soh:    SOH 98 %
+      # セル#1-16 電圧 (mV)  0x8A06-0x8A15
+      0x8A06: 3601
+      0x8A07: 3602
+      0x8A08: 3603
+      0x8A09: 3604
+      0x8A0A: 3605
+      0x8A0B: 3606
+      0x8A0C: 3607
+      0x8A0D: 3608
+      0x8A0E: 3609
+      0x8A0F: 3610
+      0x8A10: 3611
+      0x8A11: 3612
+      0x8A12: 3613
+      0x8A13: 3614
+      0x8A14: 3615
+      0x8A15: 3616
+      # セル#1-16 温度 (°C, int16, scale=1)  0x8A16-0x8A25
+      0x8A16: 24
+      0x8A17: 25
+      0x8A18: 24
+      0x8A19: 25
+      0x8A1A: 24
+      0x8A1B: 25
+      0x8A1C: 24
+      0x8A1D: 25
+      0x8A1E: 24
+      0x8A1F: 25
+      0x8A20: 24
+      0x8A21: 25
+      0x8A22: 24
+      0x8A23: 25
+      0x8A24: 24
+      0x8A25: 25
+
+      # ── battery_pack_2  0x8C00–0x8C25 (V14) ───────────────────
+      0x8C00: 2      # status: 状態 2=充電
+      0x8C01: 508    # volt:   電圧 50.8 V
+      0x8C02: 48     # curr:   電流  4.8 A 充電 (int16)
+      0x8C03: 2438   # pwr:    電力 2438 W (int16)
+      0x8C04: 72     # soc:    SOC 72 %
+      0x8C05: 97     # soh:    SOH 97 %
+      0x8C06: 3551   # セル#1 電圧 (mV)
+      0x8C15: 3566   # セル#16 電圧 (mV) ※間は0埋め
+      0x8C16: 24     # セル#1 温度 (°C)
+      0x8C25: 24     # セル#16 温度 (°C)
+
+      # ── battery_pack_3  0x8E00–0x8E25 (未接続=全0) ────────────
       # 接続時は battery_pack_1 と同じ構造で 0x8E00 以降に記入
-
-      # ── battery_pack_4  0x9000–0x9025 (未接続) ────────────────
+      # ── battery_pack_4  0x9000–0x9025 (未接続=全0) ────────────
       # 接続時は battery_pack_1 と同じ構造で 0x9000 以降に記入
 
-      # ── sys_runtime  0x9A00–0x9A0E ─────────────────────────────
-      0x9A00: 3      # sysStatus:    システム状態      3=運転中
-      0x9A01: 3      # sysMode:      システムモード    3=経済モード
-      0x9A02: 2000   # ctrlPwr:      システム制御電力  2000 W  (int16)
-      0x9A03: 1800   # realPwr:      システム実行電力  1800 W  (int16)
-      0x9A04: 3800   # inverterPwr:  インバーター電力  3800 W  (int16)
-      0x9A05: 5300   # homeLoadPwr:  家庭負荷電力      5300 W  (int16)
-      0x9A08: 200    # todayChg:     本日充電量        20.0 kWh (raw×0.1)
-      0x9A09: 80     # todayDchg:    本日放電量         8.0 kWh (raw×0.1)
-      0x9A0A: 1200   # runHours:     累計稼働時間      1200 h
-      0x9A0B: 0      # errCode:      エラーコード      (0=なし)
-      0x9A0C: 0      # warnCode:     警告コード        (0=なし)
+      # ── sys_runtime  0x9A00–0x9A0E (V14) ───────────────────────
+      0x9A00: 10     # sysStatus:   システム状態 10=運転中 (注1)
+      0x9A01: 2      # bmsStatus:   BMS状態 2=充電 (注2)
+      0x9A02: 3      # pvStatus:    PV状態 3=PV源 (注3)
+      0x9A03: 3      # dcacStatus:  DCAC状態 3=系統連系・放電（逆変換） (注4)
+      0x9A04: 1      # dcdcStatus:  DCDC状態
+      0x9A05: 0      # bridgeStatus:平衡ブリッジ状態
+      0x9A06: 0      # balanceStatus:電池均等化状態
+      0x9A07: 3      # sysMode:     システムモード 3=経済モード
+      0x9A08: 0      # buckCtrl:    システムbuck制御
+      0x9A09: 1      # boostCtrl:   システムboost制御
+      0x9A0A: 2000   # ctrlPwr:     システム制御電力 2000 W (int16)
+      0x9A0B: 1800   # realPwr:     システム実行電力 1800 W (int16)
+      0x9A0C: 5500   # tempLimitPwr:温度制限電力 5500 W
+      0x9A0D: 3000   # chgLimitPwr: 電圧充電制限電力 3000 W
+      0x9A0E: 5500   # dchgLimitPwr:電圧放電制限電力 5500 W
 
       # ── sys_fault  0x9E00–0x9E1D ───────────────────────────────
       # 故障発生時: 各レジスタのビットフィールドに故障コードが入る

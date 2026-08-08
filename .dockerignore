@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+mbs/
+*.md
+sample_config.yaml
+mbs2yaml.py
+.git/

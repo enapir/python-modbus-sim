@@ -37,6 +37,41 @@ log = logging.getLogger("modbus-sim")
 # Data store helpers
 # ---------------------------------------------------------------------------
 
+def _flatten_sections(reg_cfg: dict) -> dict:
+    """Flatten optional one-level named sections.
+
+    holding_registers / input_registers accept either a flat {address: value}
+    mapping or named sections {section: {address: value}} (e.g. one section
+    per source .mbs file). Both styles can be mixed.
+    """
+    flat: dict = {}
+    for key, val in (reg_cfg or {}).items():
+        items = val.items() if isinstance(val, dict) else [(key, val)]
+        for addr, v in items:
+            addr = int(addr)
+            if addr in flat:
+                log.warning("Duplicate address %d overrides earlier value", addr)
+            flat[addr] = v
+    return flat
+
+
+def _simdata_packs_signed() -> bool:
+    """Detect how the installed pymodbus packs DataType.REGISTERS.
+
+    pymodbus <= 3.13 packs registers as signed int16 ('h': -32768..32767),
+    newer versions as unsigned uint16 ('H': 0..65535). Probe once so the
+    YAML can always use raw uint16 wire values (e.g. 65036 = -500).
+    """
+    try:
+        SimData(address=0, values=[65535], datatype=DataType.REGISTERS).build_registers(False)
+        return False
+    except Exception:
+        return True
+
+
+_PACKS_SIGNED = _simdata_packs_signed()
+
+
 def _reg_dict_to_simdata(reg_dict: dict) -> list[SimData]:
     """Convert {address: value} → SimData list. Returns a placeholder if empty."""
     if not reg_dict:
@@ -46,26 +81,32 @@ def _reg_dict_to_simdata(reg_dict: dict) -> list[SimData]:
     min_addr = min(int_dict)
     max_addr = max(int_dict)
     count = max_addr - min_addr + 1
-    # pymodbus SimData packs values as signed int16; convert uint16 two's-complement
-    # values (e.g. 65036 = -500 wire encoding) to their signed equivalents.
     raw = [int_dict.get(min_addr + i, 0) & 0xFFFF for i in range(count)]
-    values = [v - 65536 if v > 32767 else v for v in raw]
-    return [SimData(address=min_addr, values=values, datatype=DataType.REGISTERS)]
+    if _PACKS_SIGNED:
+        raw = [v - 65536 if v > 32767 else v for v in raw]
+    return [SimData(address=min_addr, values=raw, datatype=DataType.REGISTERS)]
 
 
 def build_sim_device(slave_id: int, slave_cfg: dict) -> SimDevice:
     if not isinstance(slave_cfg, dict):
         slave_cfg = {}
-    hr = slave_cfg.get("holding_registers", {})
-    ir = slave_cfg.get("input_registers", {})
-    log.info("Slave %d: %d holding regs, %d input regs", slave_id, len(hr), len(ir))
+    hr = _flatten_sections(slave_cfg.get("holding_registers", {}))
+    ir = _flatten_sections(slave_cfg.get("input_registers", {}))
+    # 実機 PCS は holding/input を同一アドレス空間で扱い、FC03(ReadHolding) と
+    # FC04(ReadInput) の双方で同じデータを返す（sim-pcs: ReadInputRegisters ->
+    # ReadHoldingRegisters）。M100 は監視ブロックも FC03 で読みに来るため、
+    # 設定(0x6000~)＋監視(0x8000~)の和集合を両 FC で配信する。
+    # YAML 上は可読性のため holding_registers(設定) / input_registers(監視) に分けて記述。
+    combined = {**hr, **ir}
+    log.info("Slave %d: %d holding regs, %d input regs (combined %d, served on FC03+FC04)",
+             slave_id, len(hr), len(ir), len(combined))
     return SimDevice(
         id=slave_id,
         simdata=(
             [SimData(address=0, count=1, values=False, datatype=DataType.BITS)],
             [SimData(address=0, count=1, values=False, datatype=DataType.BITS)],
-            _reg_dict_to_simdata(hr),
-            _reg_dict_to_simdata(ir),
+            _reg_dict_to_simdata(combined),
+            _reg_dict_to_simdata(combined),
         ),
     )
 
@@ -141,7 +182,7 @@ def _show_registers(config: dict) -> None:
             ("holding_registers", "FC3 Holding Registers"),
             ("input_registers",   "FC4 Input Registers"),
         ]:
-            regs = slave.get(fc_name, {})
+            regs = _flatten_sections(slave.get(fc_name, {}))
             if not regs:
                 continue
             addrs = sorted(regs.keys(), key=int)
