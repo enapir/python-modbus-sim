@@ -1,4 +1,4 @@
-# CLOU 蓄電システム Modbus スレーブシミュレータ
+# Modbus スレーブシミュレータ
 #
 # 起動:            docker compose up -d --build
 # ログ確認:        docker compose logs -f

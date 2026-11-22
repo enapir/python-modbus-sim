@@ -1,4 +1,4 @@
-# CLOU 蓄電システム Modbus Slave シミュレータ設定
+# Modbus Slave シミュレータ設定
 # Modbus Slave (Witte Software) の .mbs 定義から mbs2yaml.py で自動生成
 #
 # .mbs ファイルごとに 1 セクション (blc / bamu1-4 / spcs1-12)。

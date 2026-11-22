@@ -1,0 +1,2 @@
+# OpenWrt package files are used on Linux (shell scripts, Makefiles): keep LF
+openwrt/** text eol=lf

@@ -75,7 +75,7 @@ def generate_yaml(blocks: list[dict], out_path: str) -> tuple[int, int]:
 
     lines = []
     w = lines.append
-    w("# CLOU 蓄電システム Modbus Slave シミュレータ設定")
+    w("# Modbus Slave シミュレータ設定")
     w("# Modbus Slave (Witte Software) の .mbs 定義から mbs2yaml.py で自動生成")
     w("#")
     w("# .mbs ファイルごとに 1 セクション (blc / bamu1-4 / spcs1-12)。")
